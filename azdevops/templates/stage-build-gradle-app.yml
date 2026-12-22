@@ -27,16 +27,16 @@ stages:
       - job: Build
         displayName: 'Build, test, and push'
         steps:
-            - task: Gradle@3
-              inputs:
-                gradleWrapperFile: 'gradlew'
-                jdkVersionOption: '1.${{ parameters.javaVersion }}'
-                javaHomeOption: 'JDKVersion'
-                jdkArchitectureOption: 'x64'
-                publishJUnitResults: false
-                testResultsFiles: 'build/test-results/**/TEST-*.xml'
-                tasks: 'clean build'
-              displayName: 'Install Gradle and Java ${{ parameters.javaVersion }} and build'
+          - task: Gradle@3
+            inputs:
+              gradleWrapperFile: 'gradlew'
+              jdkVersionOption: '1.${{ parameters.javaVersion }}'
+              javaHomeOption: 'JDKVersion'
+              jdkArchitectureOption: 'x64'
+              publishJUnitResults: false
+              testResultsFiles: 'build/test-results/**/TEST-*.xml'
+              tasks: 'clean build'
+            displayName: 'Install Gradle and Java ${{ parameters.javaVersion }} and build'
 
           - task: Docker@2
             displayName: 'Build and push Docker image'
