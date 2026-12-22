@@ -6,28 +6,21 @@ on:
       source_branch:
         required: true
         type: string
-      master_branch:
-        required: false
-        type: string
-        default: master
-      develop_branch:
-        required: false
-        type: string
-        default: idt-develop
 jobs:
   update_pull_request:
-    if: ${{ startswith(inputs.source_branch, 'idt-release-v') || startswith(inputs.source_branch, 'idt-hotfix-v') }}
+    if: ${{ startswith(inputs.source_branch, 'release') || startswith(inputs.source_branch, 'hotfix') }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       SOURCE: ${{ inputs.source_branch }}
+      DEFAULT_BRANCH: ${{github.event.repository.default_branch}}
     steps:
       - uses: actions/checkout@v3
       - name: Create master backfill
         continue-on-error: true
         run: |
-          gh pr create --base master --head $SOURCE --title "$SOURCE master backfill" --body "Auto-generated $SOURCE to master backfill" --label "backfill" --reviewer lpg
+          gh pr create --base $DEFAULT_BRANCH --head $SOURCE --title "$SOURCE $DEFAULT_BRANCH backfill" --body "Auto-generated $SOURCE to $DEFAULT_BRANCH backfill" --label "backfill" --reviewer lpg
       - name: Create develop backfill
         continue-on-error: true
         run: |
-          gh pr create --base idt-develop --head $SOURCE --title "$SOURCE develop backfill" --body "Auto-generated $SOURCE to develop backfill" --label "backfill" --reviewer lpg
+          gh pr create --base develop --head $SOURCE --title "$SOURCE develop backfill" --body "Auto-generated $SOURCE to develop backfill" --label "backfill" --reviewer lpg
