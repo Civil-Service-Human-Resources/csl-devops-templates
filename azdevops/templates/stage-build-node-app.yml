@@ -1,0 +1,58 @@
+parameters:
+  - name: poolVmImage
+    type: string
+    default: 'ubuntu-latest'
+  - name: nodeVersion
+    type: string
+    default: '22.23.4'
+  - name: repository
+    type: string
+  - name: dockerfile
+    type: string
+    default: '**/Dockerfile'
+
+stages:
+  - stage: 'Build'
+    displayName: 'Build and push container'
+    pool:
+      vmImage: ${{ parameters.poolVmImage }}
+    jobs:
+      - job: Build
+        displayName: 'Build, test, and push'
+        steps:
+          - task: NodeTool@0
+            displayName: 'Install Node.js'
+            inputs:
+              versionSpec: ${{ parameters.nodeVersion }}
+
+          - task: Npm@1
+            displayName: 'Install dependencies'
+            inputs:
+              command: 'install'
+
+          - task: Npm@1
+            displayName: 'Lint'
+            inputs:
+              command: 'custom'
+              customCommand: 'run lint'
+
+          - task: Npm@1
+            displayName: 'Test'
+            inputs:
+              command: 'custom'
+              customCommand: 'run test'
+
+          - task: Npm@1
+            displayName: 'Build'
+            inputs:
+              command: 'custom'
+              customCommand: 'run build'
+
+          - task: Docker@2
+            displayName: 'Build and push Docker image'
+            inputs:
+              containerRegistry: 'lpgregistry ACR'
+              repository: ${{ parameters.repository }}
+              command: 'buildAndPush'
+              Dockerfile: ${{ parameters.dockerfile }}
+              tags: '$(Build.SourceBranchName)'
