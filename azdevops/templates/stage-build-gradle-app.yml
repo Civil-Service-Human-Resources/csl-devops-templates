@@ -1,0 +1,48 @@
+parameters:
+  - name: poolVmImage
+    type: string
+    default: 'ubuntu-latest'
+  - name: javaVersion
+    type: string
+    default: '8'
+  - name: acrRepository
+    type: string
+  - name: dockerfile
+    type: string
+    default: '**/Dockerfile'
+
+variables:
+  - name: acrRepoSuffix
+    ${{ if startsWith(variables['Build.SourceBranch'], 'refs/tags/') }}:
+      value: 'prod'
+    ${{ else }}:
+      value: 'test'
+
+stages:
+  - stage: 'Build'
+    displayName: 'Build and push container'
+    pool:
+      vmImage: ${{ parameters.poolVmImage }}
+    jobs:
+      - job: Build
+        displayName: 'Build, test, and push'
+        steps:
+            - task: Gradle@3
+              inputs:
+                gradleWrapperFile: 'gradlew'
+                jdkVersionOption: '1.${{ parameters.javaVersion }}'
+                javaHomeOption: 'JDKVersion'
+                jdkArchitectureOption: 'x64'
+                publishJUnitResults: false
+                testResultsFiles: 'build/test-results/**/TEST-*.xml'
+                tasks: 'clean build'
+              displayName: 'Install Gradle and Java ${{ parameters.javaVersion }} and build'
+
+          - task: Docker@2
+            displayName: 'Build and push Docker image'
+            inputs:
+              containerRegistry: 'lpgregistry ACR'
+              repository: '${{ parameters.repository }}/${{ variables.acrRepoSuffix }}'
+              command: 'buildAndPush'
+              Dockerfile: ${{ parameters.dockerfile }}
+              tags: '$(Build.SourceBranchName)'
