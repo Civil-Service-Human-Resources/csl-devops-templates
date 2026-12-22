@@ -10,7 +10,7 @@ parameters:
     default: '22.23.4'
 
 stages:
-  - template: stage-build-node-docker.yml
+  - template: stage-build-node-app.yml
     parameters:
       acrRepository: ${{ parameters.acrRepository }}
       nodeVersion: ${{ parameters.nodeVersion }}
@@ -20,7 +20,7 @@ stages:
     dependsOn: Build
     condition: and(succeeded(), ne(variables['Build.SourceBranchName'], 'merge'), startsWith(variables['Build.SourceBranch'], 'refs/tags/'))
     jobs:
-      - template: job-deploy-appservice.yml
+      - template: job-deploy-app-service.yml
         parameters:
           appName: ${{ parameters.prodAppName }}
           resourceGroupName: ${{ parameters.prodResourceGroup }}
