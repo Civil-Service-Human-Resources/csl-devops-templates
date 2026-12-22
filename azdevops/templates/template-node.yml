@@ -1,0 +1,27 @@
+parameters:
+  - name: acrRepository
+    type: string
+  - name: prodAppName
+    type: string
+  - name: prodResourceGroup
+    type: string
+  - name: nodeVersion
+    type: string
+    default: '22.23.4'
+
+stages:
+  - template: stage-build-node-docker.yml
+    parameters:
+      repository: ${{ parameters.acrRepository }}
+      nodeVersion: ${{ parameters.nodeVersion }}
+
+  - stage: Production
+    displayName: 'Deploy to production environment'
+    dependsOn: Build
+    condition: and(succeeded(), ne(variables['Build.SourceBranchName'], 'merge'), startsWith(variables['Build.SourceBranch'], 'refs/tags/'))
+    jobs:
+      - template: job-deploy-appservice.yml
+        parameters:
+          appName: ${{ parameters.prodAppName }}
+          resourceGroupName: ${{ parameters.prodResourceGroup }}
+          image: '${{ variables.acrRepository }}/prod:$(Build.SourceBranchName)'
