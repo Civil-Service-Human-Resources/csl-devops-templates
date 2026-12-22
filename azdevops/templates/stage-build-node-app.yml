@@ -5,11 +5,18 @@ parameters:
   - name: nodeVersion
     type: string
     default: '22.23.4'
-  - name: repository
+  - name: acrRepository
     type: string
   - name: dockerfile
     type: string
     default: '**/Dockerfile'
+
+variables:
+  - name: acrRepoSuffix
+    ${{ if startsWith(variables['Build.SourceBranch'], 'refs/tags/') }}:
+      value: 'prod'
+    ${{ else }}:
+      value: 'test'
 
 stages:
   - stage: 'Build'
@@ -52,7 +59,7 @@ stages:
             displayName: 'Build and push Docker image'
             inputs:
               containerRegistry: 'lpgregistry ACR'
-              repository: ${{ parameters.repository }}
+              repository: '${{ parameters.repository }}/${{ variables.acrRepoSuffix }}'
               command: 'buildAndPush'
               Dockerfile: ${{ parameters.dockerfile }}
               tags: '$(Build.SourceBranchName)'
