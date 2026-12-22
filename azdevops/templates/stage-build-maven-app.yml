@@ -1,0 +1,51 @@
+parameters:
+  - name: poolVmImage
+    type: string
+    default: 'ubuntu-latest'
+  - name: javaVersion
+    type: string
+    default: '25'
+  - name: acrRepository
+    type: string
+  - name: dockerfile
+    type: string
+    default: '**/Dockerfile'
+
+variables:
+  - name: acrRepoSuffix
+    ${{ if startsWith(variables['Build.SourceBranch'], 'refs/tags/') }}:
+      value: 'prod'
+    ${{ else }}:
+      value: 'test'
+
+stages:
+  - stage: 'Build'
+    displayName: 'Build and push container'
+    pool:
+      vmImage: ${{ parameters.poolVmImage }}
+    jobs:
+      - job: Build
+        displayName: 'Build, test, and push'
+        steps:
+          - task: JavaToolInstaller@0
+            inputs:
+              versionSpec: '${{ parameters.javaVersion }}'
+              jdkArchitectureOption: 'x64'
+              jdkSourceOption: 'PreInstalled'
+            displayName: 'Set up Java ${{ parameters.javaVersion }}'
+
+          - task: Maven@4
+            inputs:
+              mavenPOMFile: 'pom.xml'
+              goals: 'clean package'
+              publishJUnitResults: false
+            displayName: 'Run Maven Build'
+
+          - task: Docker@2
+            displayName: 'Build and push Docker image'
+            inputs:
+              containerRegistry: 'lpgregistry ACR'
+              repository: '${{ parameters.repository }}/${{ variables.acrRepoSuffix }}'
+              command: 'buildAndPush'
+              Dockerfile: ${{ parameters.dockerfile }}
+              tags: '$(Build.SourceBranchName)'
