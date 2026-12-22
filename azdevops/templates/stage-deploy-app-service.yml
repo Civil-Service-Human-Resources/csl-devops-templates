@@ -1,0 +1,37 @@
+parameters:
+  - name: poolVmImage
+    type: string
+    default: 'ubuntu-latest'
+  - name: environmentName
+    type: string
+  - name: azureSubscription
+    type: string
+  - name: appName
+    type: string
+  - name: resourceGroupName
+    type: string
+  - name: image
+    type: string
+
+jobs:
+  - deployment: Deploy
+    displayName: 'Deploy to ${{ parameters.environmentName }}'
+    pool:
+      vmImage: ${{ parameters.poolVmImage }}
+    environment: ${{ parameters.environmentName }}
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+            - task: AzureAppServiceSettings@1
+              displayName: 'Update App Service container image'
+              inputs:
+                azureSubscription: ${{ parameters.azureSubscription }}
+                appName: ${{ parameters.appName }}
+                resourceGroupName: ${{ parameters.resourceGroupName }}
+                generalSettings: |
+                  [
+                    {
+                      "LinuxFxVersion": "DOCKER|$(acr_url)/${{ parameters.image }}"
+                    }
+                  ]
