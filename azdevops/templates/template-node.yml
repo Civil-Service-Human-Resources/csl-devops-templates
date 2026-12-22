@@ -12,7 +12,7 @@ parameters:
 stages:
   - template: stage-build-node-docker.yml
     parameters:
-      repository: ${{ parameters.acrRepository }}
+      acrRepository: ${{ parameters.acrRepository }}
       nodeVersion: ${{ parameters.nodeVersion }}
 
   - stage: Production
