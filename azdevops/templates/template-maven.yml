@@ -1,0 +1,27 @@
+parameters:
+  - name: acrRepository
+    type: string
+  - name: prodAppName
+    type: string
+  - name: prodResourceGroup
+    type: string
+  - name: javaVersion
+    type: string
+    default: '25'
+
+stages:
+  - template: stage-build-maven-app.yml
+    parameters:
+      acrRepository: ${{ parameters.acrRepository }}
+      javaVersion: ${{ parameters.javaVersion }}
+
+  - stage: Production
+    displayName: 'Deploy to production environment'
+    dependsOn: Build
+    condition: and(succeeded(), ne(variables['Build.SourceBranchName'], 'merge'), startsWith(variables['Build.SourceBranch'], 'refs/tags/'))
+    jobs:
+      - template: job-deploy-app-service.yml
+        parameters:
+          appName: ${{ parameters.prodAppName }}
+          resourceGroupName: ${{ parameters.prodResourceGroup }}
+          image: '${{ variables.acrRepository }}/prod:$(Build.SourceBranchName)'
