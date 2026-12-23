@@ -1,39 +1,73 @@
 parameters:
+  - name: poolVmImage
+    type: string
+    default: 'ubuntu-latest'
   - name: pythonVersion
     type: string
     default: '3.12'
 
-steps:
-  - checkout: self
-    fetchDepth: 0
+stages:
+  - stage: CreateHotfixVersion
+    displayName: 'Create hotfix patch tag'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+    pool:
+      vmImage: ${{ parameters.poolVmImage }}
+    jobs:
+      - job: BumpAndTag
+        displayName: 'Detect Aikido hotfix & push patch tag'
+        steps:
+          - checkout: self
+            fetchDepth: 0
+            persistCredentials: true
 
-  - bash: |
-      LATEST_TAG=$(git tag --sort=-v:refname | head -n 1)
-      echo "##vso[task.setvariable variable=currentTag]$LATEST_TAG"
-    displayName: 'Get Latest Git Tag'
+          - bash: |
+              COMMIT_MSG=$(git log -1 --pretty=%B)
+              echo "Latest commit message: $COMMIT_MSG"
 
-  - task: UsePythonVersion@0
-    inputs:
-      versionSpec: '${{ parameters.pythonVersion }}'
+              if [[ "$COMMIT_MSG" == *"hotfix/aikido-security/"* ]]; then
+                echo "##vso[task.setvariable variable=isAikidoHotfix]true"
+                LATEST_TAG=$(git tag --sort=-v:refname | head -n 1)
+                echo "##vso[task.setvariable variable=currentTag]$LATEST_TAG"
+              else
+                echo "Not a hotfix/aikido-security/* merge. Skipping tag creation."
+                echo "##vso[task.setvariable variable=isAikidoHotfix]false"
+              fi
+            displayName: 'Check for Aikido hotfix merge & get latest tag'
 
-  - script: python -m pip install --upgrade pip && python -m pip install semver
-    displayName: 'Install Python dependencies'
+          - task: UsePythonVersion@0
+            condition: and(succeeded(), eq(variables['isAikidoHotfix'], 'true'))
+            inputs:
+              versionSpec: '${{ parameters.pythonVersion }}'
 
-  - task: PythonScript@0
-    name: "Create patch version"
-    displayName: 'Bump Patch Version'
-    env:
-      CURRENT_TAG: ${{ parameters.currentTag }}
-    inputs:
-      scriptSource: 'inline'
-      script: |
-        import os
-        import semver
+          - script: python -m pip install --upgrade pip && python -m pip install semver
+            displayName: 'Install Python dependencies'
+            condition: and(succeeded(), eq(variables['isAikidoHotfix'], 'true'))
 
-        current_tag = os.environ.get("CURRENT_TAG", "").strip() or "v0.0.0"
-        prefix = "v" if current_tag.startswith("v") else ""
-        ver = semver.Version.parse(current_tag.lstrip("v"))
-        new_tag = f"{prefix}{ver.bump_patch()}"
+          - task: PythonScript@0
+            name: createPatchVersion
+            displayName: 'Bump Patch Version'
+            condition: and(succeeded(), eq(variables['isAikidoHotfix'], 'true'))
+            env:
+              CURRENT_TAG: $(currentTag)
+            inputs:
+              scriptSource: 'inline'
+              script: |
+                import os
+                import semver
 
-        print(f"Bumping {current_tag} -> {new_tag}")
-        print(f"##vso[task.setvariable variable=newTag;isOutput=true]{new_tag}")
+                current_tag = os.environ.get("CURRENT_TAG", "").strip() or "v0.0.0"
+                prefix = "v" if current_tag.startswith("v") else ""
+                ver = semver.Version.parse(current_tag.lstrip("v"))
+                new_tag = f"{prefix}{ver.bump_patch()}"
+
+                print(f"Bumping {current_tag} -> {new_tag}")
+                print(f"##vso[task.setvariable variable=newTag;isOutput=true]{new_tag}")
+
+          - bash: |
+              git config user.name "Azure Pipelines"
+              git config user.email "azure-pipelines@noreply.local"
+              git tag -a "$(createPatchVersion.newTag)" -m "Aikido security hotfix $(createPatchVersion.newTag)"
+              git push origin "$(createPatchVersion.newTag)"
+            displayName: 'Create and push Git tag'
+            condition: and(succeeded(), eq(variables['isAikidoHotfix'], 'true'))
