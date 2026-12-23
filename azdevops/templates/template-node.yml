@@ -15,6 +15,8 @@ stages:
       acrRepository: ${{ parameters.acrRepository }}
       nodeVersion: ${{ parameters.nodeVersion }}
 
+  - template: stage-create-hotfix-version.yml
+
   - stage: Production
     displayName: 'Deploy to production environment'
     dependsOn: Build
@@ -22,6 +24,8 @@ stages:
     jobs:
       - template: job-deploy-app-service.yml
         parameters:
+          environmentName: 'production'
+          azureSubscription: 'CSL Production'
           appName: ${{ parameters.prodAppName }}
           resourceGroupName: ${{ parameters.prodResourceGroup }}
-          image: '${{ variables.acrRepository }}/prod:$(Build.SourceBranchName)'
+          image: '${{ parameters.acrRepository }}/prod:$(Build.SourceBranchName)'
