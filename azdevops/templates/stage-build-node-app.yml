@@ -11,18 +11,17 @@ parameters:
     type: string
     default: '**/Dockerfile'
 
-variables:
-  - name: acrRepoSuffix
-    ${{ if startsWith(variables['Build.SourceBranch'], 'refs/tags/') }}:
-      value: 'prod'
-    ${{ else }}:
-      value: 'test'
-
 stages:
   - stage: 'Build'
     displayName: 'Build and push container'
     pool:
       vmImage: ${{ parameters.poolVmImage }}
+    variables:
+      - name: acrRepoSuffix
+        ${{ if startsWith(variables['Build.SourceBranch'], 'refs/tags/') }}:
+          value: 'prod'
+        ${{ else }}:
+          value: 'test'
     jobs:
       - job: Build
         displayName: 'Build, test, and push'
@@ -59,7 +58,7 @@ stages:
             displayName: 'Build and push Docker image'
             inputs:
               containerRegistry: 'lpgregistry ACR'
-              repository: '${{ parameters.repository }}/${{ variables.acrRepoSuffix }}'
+              repository: '${{ parameters.acrRepository }}/${{ variables.acrRepoSuffix }}'
               command: 'buildAndPush'
               Dockerfile: ${{ parameters.dockerfile }}
               tags: '$(Build.SourceBranchName)'
